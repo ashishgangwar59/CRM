@@ -58,7 +58,7 @@ export const DEFAULT_APP_HOME_CONTENT: AppHomeContent = {
     { value: "11.5%", label: "NCD yield p.a." },
     { value: "+14.2%", label: "Real estate growth" },
     { value: "100%", label: "Asset-backed" },
-    { value: "₹150+ Cr", label: "Assets managed" },
+    { value: "₹1+ Cr", label: "Assets managed" },
   ],
   sections: [
     {
@@ -92,11 +92,6 @@ export const DEFAULT_APP_HOME_CONTENT: AppHomeContent = {
           title: "Investment Benefits",
           description:
             "Attractive investment opportunities, capital appreciation, regular rental income potential, wealth preservation, passive income generation, and long-term value creation.",
-        },
-        {
-          icon: "key",
-          title: "Why Invest in PPF",
-          description: "Invest in PPF with attractive interest rates and secure returns.",
         },
         {
           icon: "wallet",

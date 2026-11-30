@@ -87,9 +87,12 @@ export interface ISystemSettings extends Document {
     };
     kyc?: {
       enabled: boolean;
-      provider: "mock" | "surepass";
+      provider: "mock" | "surepass" | "apisetu";
       mode: "sandbox" | "live";
       apiToken: string;
+      clientId?: string;
+      digilockerClientId?: string;
+      digilockerClientSecret?: string;
       nameMatchThreshold: number; // 0-100
       requireDocumentMatch: boolean;
       allowManualReviewFallback: boolean;
@@ -229,9 +232,12 @@ const SystemSettingsSchema: Schema<ISystemSettings> = new Schema(
       },
       kyc: {
         enabled: { type: Boolean, default: false },
-        provider: { type: String, enum: ["mock", "surepass"], default: "mock" },
+        provider: { type: String, enum: ["mock", "surepass", "apisetu"], default: "mock" },
         mode: { type: String, enum: ["sandbox", "live"], default: "sandbox" },
         apiToken: { type: String, default: "" },
+        clientId: { type: String, default: "" },
+        digilockerClientId: { type: String, default: "" },
+        digilockerClientSecret: { type: String, default: "" },
         nameMatchThreshold: { type: Number, default: 80 },
         requireDocumentMatch: { type: Boolean, default: true },
         allowManualReviewFallback: { type: Boolean, default: false },
@@ -331,7 +337,8 @@ const SystemSettingsSchema: Schema<ISystemSettings> = new Schema(
         }
       },
       joiningLetter: {
-        page1: { type: String, default: `<p class="mb-4">
+        page1: {
+          type: String, default: `<p class="mb-4">
   Further to your acceptance of our offer letter, we are pleased to confirm your appointment with us as <strong>{{designation}}</strong> in the <strong>{{department}}</strong> department, effective from your date of joining on <strong>{{joiningDate}}</strong>.
 </p>
 

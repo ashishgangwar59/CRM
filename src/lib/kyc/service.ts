@@ -8,6 +8,7 @@ import { verifyAccessToken } from "@/lib/auth";
 import { KycConfig, KycProvider, KycUserError } from "./types";
 import { mockProvider } from "./providers/mock";
 import { createSurepassProvider } from "./providers/surepass";
+import { createApiSetuProvider } from "./providers/apisetu";
 import { nameMatchScore, normalizeDob } from "./nameMatch";
 
 // ---- Limits (each call costs money with a real provider) ----
@@ -29,9 +30,12 @@ export async function getKycConfig(): Promise<KycConfig> {
   const k = settings?.integrations?.kyc || {};
   return {
     enabled: Boolean(k.enabled),
-    provider: k.provider === "surepass" ? "surepass" : "mock",
+    provider: k.provider === "surepass" ? "surepass" : k.provider === "apisetu" ? "apisetu" : "mock",
     mode: k.mode === "live" ? "live" : "sandbox",
     apiToken: k.apiToken || "",
+    clientId: k.clientId || "",
+    digilockerClientId: k.digilockerClientId || "",
+    digilockerClientSecret: k.digilockerClientSecret || "",
     nameMatchThreshold: Math.min(100, Math.max(50, Number(k.nameMatchThreshold) || 80)),
     requireDocumentMatch: k.requireDocumentMatch !== false,
     allowManualReviewFallback: Boolean(k.allowManualReviewFallback),
@@ -40,6 +44,7 @@ export async function getKycConfig(): Promise<KycConfig> {
 
 export function getProvider(config: KycConfig): KycProvider {
   if (config.provider === "surepass") return createSurepassProvider(config);
+  if (config.provider === "apisetu") return createApiSetuProvider(config);
   return mockProvider;
 }
 
@@ -181,6 +186,7 @@ export function publicView(session: IKycSession, config: KycConfig) {
   return {
     token: session.userId ? undefined : session.token,
     overallStatus: session.overallStatus,
+    provider: config.provider,
     testMode: config.provider === "mock",
     requireDocumentMatch: config.requireDocumentMatch,
     allowManualReviewFallback: config.allowManualReviewFallback,

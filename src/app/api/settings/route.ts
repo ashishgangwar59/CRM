@@ -215,6 +215,18 @@ export async function PUT(req: Request) {
         );
       }
     }
+    if (kycUpdate && kycUpdate.provider === "apisetu") {
+      kycUpdate.apiToken = String(kycUpdate.apiToken || "").trim();
+      kycUpdate.clientId = String(kycUpdate.clientId || "").trim();
+      kycUpdate.digilockerClientId = String(kycUpdate.digilockerClientId || "").trim();
+      kycUpdate.digilockerClientSecret = String(kycUpdate.digilockerClientSecret || "").trim();
+      if (kycUpdate.enabled && (!kycUpdate.apiToken || !kycUpdate.clientId)) {
+        return NextResponse.json(
+          { error: "KYC: API Setu Client ID and API Key are required. Paste them in Settings → Integrations → KYC, or switch to Test mode." },
+          { status: 400 }
+        );
+      }
+    }
 
     // Save backupConfig field-by-field so the server-managed lastAutoBackupDate isn't overwritten
     // (overwriting it could re-send today's automatic backup).

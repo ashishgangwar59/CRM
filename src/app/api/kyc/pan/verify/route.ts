@@ -34,7 +34,10 @@ export async function POST(req: Request) {
 
     let message = "PAN verified successfully.";
     try {
-      const result = await provider.verifyPan(panNumber, { expectedName: session.aadhaar.name });
+      const result = await provider.verifyPan(panNumber, {
+        expectedName: session.aadhaar.name,
+        expectedDob: session.aadhaar.dob,
+      });
       if (!result.valid) {
         session.pan = { status: "Failed", number: panNumber, attempts, error: "This PAN is not valid as per Income Tax records." } as any;
         addLog(session, "pan.verify", "invalid", panNumber);

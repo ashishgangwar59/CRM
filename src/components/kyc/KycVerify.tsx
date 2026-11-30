@@ -6,6 +6,7 @@ import { CheckCircle2, Loader2, ShieldCheck, XCircle, Upload, RotateCcw, AlertTr
 export type KycView = {
   token?: string;
   overallStatus: "In Progress" | "Verified" | "Failed";
+  provider?: "mock" | "surepass" | "apisetu";
   testMode: boolean;
   requireDocumentMatch: boolean;
   allowManualReviewFallback: boolean;
@@ -173,15 +174,14 @@ export function KycVerifyButton({ kyc, step, onClick, className = "" }: {
       type="button"
       onClick={onClick}
       title={complete ? "Verified with government records" : "Verify with government records"}
-      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-bold shadow-sm transition print:hidden ${
-        complete
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-bold shadow-sm transition print:hidden ${complete
           ? "border border-emerald-500 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
           : failed
             ? "border border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100"
             : partial
               ? "border border-amber-400 bg-amber-50 text-amber-700 hover:bg-amber-100"
               : "bg-indigo-600 text-white hover:bg-indigo-700"
-      } ${className}`}
+        } ${className}`}
     >
       {complete ? <CheckCircle2 className="h-3.5 w-3.5" /> : failed ? <XCircle className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
       {complete ? "Verified" : failed ? "Mismatch" : partial ? "Upload card" : "Verify"}
@@ -195,9 +195,8 @@ export function KycVerifyButton({ kyc, step, onClick, className = "" }: {
 
 function Pill({ ok, fail, label }: { ok: boolean; fail?: boolean; label: string }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-      ok ? "bg-emerald-100 text-emerald-700" : fail ? "bg-rose-100 text-rose-700" : "bg-zinc-100 text-zinc-600"
-    }`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${ok ? "bg-emerald-100 text-emerald-700" : fail ? "bg-rose-100 text-rose-700" : "bg-zinc-100 text-zinc-600"
+      }`}>
       {ok ? <CheckCircle2 className="h-3 w-3" /> : fail ? <XCircle className="h-3 w-3" /> : null}
       {label}
     </span>
@@ -259,9 +258,8 @@ export function KycVerifyDialog({
           <span>Upload {kind === "aadhaar" ? "Aadhaar" : "PAN"} card</span>
           <Pill ok={matched} fail={doc.status === "Failed"} label={matched ? "Matched" : doc.status === "Failed" ? "Not matched" : "Required"} />
         </div>
-        <label className={`flex items-center justify-center gap-2 rounded-md border-2 border-dashed px-3 py-3 text-xs font-semibold ${
-          canUpload ? "cursor-pointer border-indigo-300 text-indigo-700 hover:bg-indigo-50" : "cursor-not-allowed border-zinc-200 text-zinc-400"
-        }`}>
+        <label className={`flex items-center justify-center gap-2 rounded-md border-2 border-dashed px-3 py-3 text-xs font-semibold ${canUpload ? "cursor-pointer border-indigo-300 text-indigo-700 hover:bg-indigo-50" : "cursor-not-allowed border-zinc-200 text-zinc-400"
+          }`}>
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -332,36 +330,57 @@ export function KycVerifyDialog({
                     <label className="flex cursor-pointer items-start gap-2 rounded-md bg-zinc-50 p-3 text-xs text-zinc-700">
                       <input type="checkbox" className="mt-0.5" checked={consent} onChange={e => setConsent(e.target.checked)} />
                       <span>
-                        I consent to verify my identity using my Aadhaar (OTP sent to my Aadhaar-linked mobile) with UIDAI records for this
+                        I consent to verify my identity using my Aadhaar {v.provider === "apisetu" ? "via DigiLocker" : "(OTP sent to my Aadhaar-linked mobile)"} with UIDAI records for this
                         debenture application. My full Aadhaar number will not be stored.
                       </span>
                     </label>
                   )}
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-zinc-600">Aadhaar number</label>
-                    <div className="flex gap-2">
-                      <input
-                        className={inputCls}
-                        inputMode="numeric"
-                        maxLength={12}
-                        placeholder="12-digit Aadhaar number"
-                        value={aadhaarInput}
-                        onChange={e => setAadhaarInput(e.target.value.replace(/\D/g, ""))}
-                        disabled={!!busy}
-                        autoComplete="off"
-                        autoFocus
-                      />
+                  {v.provider === "apisetu" ? (
+                    <div className="space-y-2">
+                      <p className="text-xs text-zinc-600">
+                        You will be redirected to <b>DigiLocker (Govt. of India)</b> to sign in with Aadhaar/OTP and share your verified e-Aadhaar.
+                      </p>
                       <button
                         type="button"
-                        className={btnCls}
-                        disabled={!!busy || aadhaarInput.length !== 12 || (!consent && !v.consentGiven) || a.otpSendsLeft <= 0}
-                        onClick={() => kyc.post("send-otp", "/api/kyc/aadhaar/send-otp", { aadhaarNumber: aadhaarInput, consent: consent || v.consentGiven })}
+                        className={`${btnCls} w-full`}
+                        disabled={!!busy || (!consent && !v.consentGiven)}
+                        onClick={() => {
+                          const returnTo = `${window.location.pathname}${window.location.search}`;
+                          const params = new URLSearchParams({ returnTo });
+                          if (v.token) params.set("token", v.token);
+                          window.location.href = `/api/kyc/apisetu/digilocker/start?${params.toString()}`;
+                        }}
                       >
-                        {busy === "send-otp" && <Loader2 className="h-4 w-4 animate-spin" />}
-                        {a.status === "OtpSent" ? "Resend OTP" : "Send OTP"}
+                        <ShieldCheck className="h-4 w-4" /> Verify Aadhaar with DigiLocker
                       </button>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-zinc-600">Aadhaar number</label>
+                      <div className="flex gap-2">
+                        <input
+                          className={inputCls}
+                          inputMode="numeric"
+                          maxLength={12}
+                          placeholder="12-digit Aadhaar number"
+                          value={aadhaarInput}
+                          onChange={e => setAadhaarInput(e.target.value.replace(/\D/g, ""))}
+                          disabled={!!busy}
+                          autoComplete="off"
+                          autoFocus
+                        />
+                        <button
+                          type="button"
+                          className={btnCls}
+                          disabled={!!busy || aadhaarInput.length !== 12 || (!consent && !v.consentGiven) || a.otpSendsLeft <= 0}
+                          onClick={() => kyc.post("send-otp", "/api/kyc/aadhaar/send-otp", { aadhaarNumber: aadhaarInput, consent: consent || v.consentGiven })}
+                        >
+                          {busy === "send-otp" && <Loader2 className="h-4 w-4 animate-spin" />}
+                          {a.status === "OtpSent" ? "Resend OTP" : "Send OTP"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {a.status === "OtpSent" && (
                     <div className="space-y-1">
                       <label className="text-xs font-semibold text-zinc-600">OTP sent to your Aadhaar-linked mobile</label>

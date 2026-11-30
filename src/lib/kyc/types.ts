@@ -1,8 +1,14 @@
 export interface KycConfig {
   enabled: boolean;
-  provider: "mock" | "surepass";
+  provider: "mock" | "surepass" | "apisetu";
   mode: "sandbox" | "live";
   apiToken: string;
+  /** API Setu X-APISETU-CLIENTID (Consumer ID) */
+  clientId?: string;
+  /** DigiLocker / MeriPehchaan OAuth2 Client ID (for Aadhaar verification via API Setu) */
+  digilockerClientId?: string;
+  /** DigiLocker / MeriPehchaan OAuth2 Client Secret */
+  digilockerClientSecret?: string;
   nameMatchThreshold: number; // 0-100
   requireDocumentMatch: boolean;
   allowManualReviewFallback: boolean;
@@ -37,10 +43,11 @@ export interface OcrResult {
   dob?: string;
 }
 
-/** Hints are ONLY used by the mock provider to simulate realistic responses in test mode. */
+/** Hints are used by the mock provider and by API Setu PAN verification (which checks Name + DOB). */
 export interface MockHints {
   expectedName?: string;
   expectedNumber?: string;
+  expectedDob?: string;
 }
 
 export interface KycProvider {

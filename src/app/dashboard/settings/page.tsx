@@ -856,6 +856,7 @@ export default function SettingsPage() {
                             >
                               <option value="mock">Test mode (no real check – OTP 123456)</option>
                               <option value="surepass">Surepass</option>
+                              <option value="apisetu">API Setu (Direct – Govt. of India)</option>
                             </select>
                           </div>
                           <div className="space-y-2">
@@ -870,24 +871,75 @@ export default function SettingsPage() {
                               <option value="live">Live</option>
                             </select>
                           </div>
-                          <div className="space-y-2 md:col-span-2">
-                            <Label>API Token</Label>
-                            <Input
-                              type="password"
-                              autoComplete="off"
-                              value={kyc.apiToken || ""}
-                              onChange={e => setKyc({ apiToken: e.target.value.trim() })}
-                              placeholder="Paste the API token from your Surepass dashboard"
-                            />
-                            {kyc.provider === "surepass" && !kyc.apiToken && (
-                              <p className="text-xs font-semibold text-rose-600">
-                                API token is required for Surepass – paste it here and click Save Changes.
-                              </p>
-                            )}
-                            {kyc.provider === "surepass" && kyc.apiToken && (
-                              <p className="text-xs text-emerald-600">Token entered ({kyc.apiToken.length} characters). Click Save Changes to apply.</p>
-                            )}
-                          </div>
+                          {kyc.provider === "apisetu" ? (
+                            <>
+                              <div className="space-y-2">
+                                <Label>API Setu Client ID (X-APISETU-CLIENTID)</Label>
+                                <Input
+                                  type="text"
+                                  autoComplete="off"
+                                  value={kyc.clientId || ""}
+                                  onChange={e => setKyc({ clientId: e.target.value.trim() })}
+                                  placeholder="Your API Setu Consumer / Client ID"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label>API Setu API Key (X-APISETU-APIKEY)</Label>
+                                <Input
+                                  type="password"
+                                  autoComplete="off"
+                                  value={kyc.apiToken || ""}
+                                  onChange={e => setKyc({ apiToken: e.target.value.trim() })}
+                                  placeholder="Paste API Key from API Setu Partners Portal"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label>DigiLocker Client ID (for Aadhaar)</Label>
+                                <Input
+                                  type="text"
+                                  autoComplete="off"
+                                  value={kyc.digilockerClientId || ""}
+                                  onChange={e => setKyc({ digilockerClientId: e.target.value.trim() })}
+                                  placeholder="Leave blank if same as API Setu Client ID"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label>DigiLocker Client Secret (for Aadhaar)</Label>
+                                <Input
+                                  type="password"
+                                  autoComplete="off"
+                                  value={kyc.digilockerClientSecret || ""}
+                                  onChange={e => setKyc({ digilockerClientSecret: e.target.value.trim() })}
+                                  placeholder="OAuth2 Client Secret from API Setu / DigiLocker"
+                                />
+                              </div>
+                              <div className="md:col-span-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900 space-y-1">
+                                <p className="font-semibold">API Setu Direct Setup Notes:</p>
+                                <p>1. Register as a Requester at <b>partners.apisetu.gov.in</b> and subscribe to <b>Income Tax PAN</b> + <b>DigiLocker e-Aadhaar</b>.</p>
+                                <p>2. Set your DigiLocker OAuth2 Redirect URI to: <code className="bg-white/80 px-1 py-0.5 rounded">{typeof window !== "undefined" ? `${window.location.origin}/api/kyc/apisetu/digilocker/callback` : "/api/kyc/apisetu/digilocker/callback"}</code></p>
+                                <p>3. API Setu does not provide card-image OCR – uncheck <b>Require uploaded Aadhaar &amp; PAN cards to match (OCR)</b> below.</p>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="space-y-2 md:col-span-2">
+                              <Label>API Token</Label>
+                              <Input
+                                type="password"
+                                autoComplete="off"
+                                value={kyc.apiToken || ""}
+                                onChange={e => setKyc({ apiToken: e.target.value.trim() })}
+                                placeholder="Paste the API token from your Surepass dashboard"
+                              />
+                              {kyc.provider === "surepass" && !kyc.apiToken && (
+                                <p className="text-xs font-semibold text-rose-600">
+                                  API token is required for Surepass – paste it here and click Save Changes.
+                                </p>
+                              )}
+                              {kyc.provider === "surepass" && kyc.apiToken && (
+                                <p className="text-xs text-emerald-600">Token entered ({kyc.apiToken.length} characters). Click Save Changes to apply.</p>
+                              )}
+                            </div>
+                          )}
                           <div className="space-y-2">
                             <Label>Name match threshold (%)</Label>
                             <Input
@@ -930,32 +982,32 @@ export default function SettingsPage() {
                         .filter(key => key.startsWith('page'))
                         .sort()
                         .map((pageKey, index) => (
-                        <div key={pageKey} className="space-y-2 p-4 border border-zinc-200 rounded-lg bg-zinc-50">
-                          <div className="flex justify-between items-center mb-2">
-                            <Label className="text-base font-semibold">Page {index + 1}</Label>
+                          <div key={pageKey} className="space-y-2 p-4 border border-zinc-200 rounded-lg bg-zinc-50">
+                            <div className="flex justify-between items-center mb-2">
+                              <Label className="text-base font-semibold">Page {index + 1}</Label>
+                            </div>
+                            <RichEditor
+                              defaultValue={settings.letterTemplates?.offerLetter?.[pageKey] || ""}
+                              onChange={v => setSettings({ ...settings, letterTemplates: { ...settings.letterTemplates, offerLetter: { ...settings.letterTemplates?.offerLetter, [pageKey]: v } } })}
+                            />
                           </div>
-                          <RichEditor
-                            defaultValue={settings.letterTemplates?.offerLetter?.[pageKey] || ""}
-                            onChange={v => setSettings({ ...settings, letterTemplates: { ...settings.letterTemplates, offerLetter: { ...settings.letterTemplates?.offerLetter, [pageKey]: v } } })}
-                          />
-                        </div>
-                      ))}
-                      
-                      <Button 
+                        ))}
+
+                      <Button
                         onClick={() => {
                           const currentKeys = Object.keys(settings.letterTemplates?.offerLetter || {}).filter(k => k.startsWith('page'));
-                          const nextNum = currentKeys.length > 0 
-                            ? Math.max(...currentKeys.map(k => parseInt(k.replace('page', '')) || 0)) + 1 
+                          const nextNum = currentKeys.length > 0
+                            ? Math.max(...currentKeys.map(k => parseInt(k.replace('page', '')) || 0)) + 1
                             : 1;
-                          setSettings({ 
-                            ...settings, 
-                            letterTemplates: { 
-                              ...settings.letterTemplates, 
-                              offerLetter: { 
-                                ...settings.letterTemplates?.offerLetter, 
-                                [`page${nextNum}`]: "" 
-                              } 
-                            } 
+                          setSettings({
+                            ...settings,
+                            letterTemplates: {
+                              ...settings.letterTemplates,
+                              offerLetter: {
+                                ...settings.letterTemplates?.offerLetter,
+                                [`page${nextNum}`]: ""
+                              }
+                            }
                           });
                         }}
                         className="w-full"
@@ -1115,19 +1167,19 @@ export default function SettingsPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 bg-white dark:bg-zinc-950 p-4 rounded-lg border border-zinc-150 dark:border-zinc-850">
                       <div className="space-y-2">
                         <Label>Recipient Email Address</Label>
-                        <Input 
-                          type="email" 
-                          value={settings.backupConfig?.email || ""} 
-                          onChange={e => setSettings({ ...settings, backupConfig: { ...settings.backupConfig, email: e.target.value } })} 
+                        <Input
+                          type="email"
+                          value={settings.backupConfig?.email || ""}
+                          onChange={e => setSettings({ ...settings, backupConfig: { ...settings.backupConfig, email: e.target.value } })}
                           placeholder="admin@example.com"
                         />
                       </div>
                       <div className="space-y-2">
                         <Label>Daily Schedule Time (IST)</Label>
-                        <Input 
-                          type="time" 
-                          value={settings.backupConfig?.backupTime || "10:00"} 
-                          onChange={e => setSettings({ ...settings, backupConfig: { ...settings.backupConfig, backupTime: e.target.value } })} 
+                        <Input
+                          type="time"
+                          value={settings.backupConfig?.backupTime || "10:00"}
+                          onChange={e => setSettings({ ...settings, backupConfig: { ...settings.backupConfig, backupTime: e.target.value } })}
                         />
                       </div>
                     </div>
