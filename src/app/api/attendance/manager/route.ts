@@ -129,6 +129,9 @@ export async function PUT(req: Request) {
     if (!attendanceId || !status) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
+    if (!["Present", "Absent", "Half-Day", "Leave", "Holiday"].includes(status)) {
+      return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+    }
 
     let attendance = await Attendance.findById(attendanceId);
 
@@ -151,22 +154,44 @@ export async function PUT(req: Request) {
 
     const oldStatus = attendance.status;
 
-    // Refund/deduct balance depending on status transitions
-    if (oldStatus === "Half-Day" && status === "Present") {
+    // Casual leave this record has already taken. Older Half-Day records (before tracking) assumed 0.5.
+    const alreadyDeducted =
+      typeof attendance.leaveDeducted === "number"
+        ? attendance.leaveDeducted
+        : oldStatus === "Half-Day" ? 0.5 : 0;
+
+    // How much Casual leave the NEW status should cost for this day.
+    //  - Present (Full Day) / Absent / Holiday → nothing (full refund of anything taken)
+    //  - Half-Day → 0.5
+    //  - Leave → 1 when converted from an attendance deduction; a Leave created by an
+    //    approved leave request is charged by the leave module, so leave it untouched.
+    let target: number;
+    if (status === "Half-Day") target = 0.5;
+    else if (status === "Leave") target = alreadyDeducted > 0 || oldStatus === "Half-Day" ? 1 : alreadyDeducted;
+    else target = 0;
+
+    let newDeducted = alreadyDeducted;
+    const delta = target - alreadyDeducted;
+    if (delta !== 0) {
       const balanceDoc = await LeaveBalance.findOne({ employeeId: attendance.employeeId });
       if (balanceDoc) {
-        balanceDoc.balances.Casual = (balanceDoc.balances.Casual || 0) + 0.5;
+        const current = balanceDoc.balances.Casual || 0;
+        if (delta > 0) {
+          const take = Math.min(delta, Math.max(0, current));
+          balanceDoc.balances.Casual = current - take;
+          newDeducted = alreadyDeducted + take;
+        } else {
+          balanceDoc.balances.Casual = current + -delta; // refund exactly what was taken
+          newDeducted = target;
+        }
         await balanceDoc.save();
-      }
-    } else if (oldStatus !== "Half-Day" && status === "Half-Day") {
-      const balanceDoc = await LeaveBalance.findOne({ employeeId: attendance.employeeId });
-      if (balanceDoc) {
-        balanceDoc.balances.Casual = Math.max(0, (balanceDoc.balances.Casual || 0) - 0.5);
-        await balanceDoc.save();
+      } else {
+        newDeducted = Math.min(alreadyDeducted, target);
       }
     }
 
     attendance.status = status;
+    attendance.leaveDeducted = newDeducted;
     await attendance.save();
 
     return NextResponse.json({ success: true, message: "Attendance status updated successfully", data: attendance });

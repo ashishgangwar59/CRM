@@ -18,6 +18,39 @@ export default function AttendanceListPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
 
+  // Admin / Key Admin can change a record's status (e.g. Half-Day → Present / Leave)
+  const [role, setRole] = useState<string>("");
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const canEditStatus = ["ADMIN", "KEY_ADMIN", "KEYADMIN"].includes(role.toUpperCase());
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((res) => res.json())
+      .then((data) => { if (data.success) setRole(String(data.role || "")); })
+      .catch(() => {});
+  }, []);
+
+  const updateStatus = async (record: any, newStatus: string) => {
+    if (newStatus === record.status) return;
+    const name = `${record.employeeId?.firstName || ""} ${record.employeeId?.lastName || ""}`.trim();
+    if (!window.confirm(`Change ${name || "this employee"}'s status on ${record.date} from "${record.status}" to "${newStatus}"?`)) return;
+    setUpdatingId(record._id);
+    try {
+      const res = await fetch("/api/attendance/manager", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ attendanceId: record._id, status: newStatus, date: record.date }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to update status");
+      setRecords((prev) => prev.map((r) => (r._id === record._id ? { ...r, status: newStatus } : r)));
+    } catch (e: any) {
+      alert(e.message || "Failed to update status");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const fetchRecords = async () => {
     setLoading(true);
     try {
@@ -94,6 +127,7 @@ export default function AttendanceListPage() {
                     <TableHead>Punch Out</TableHead>
                     <TableHead>Total Hours</TableHead>
                     <TableHead>Status</TableHead>
+                    {canEditStatus && <TableHead>Change Status</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -138,14 +172,32 @@ export default function AttendanceListPage() {
                               record.status === "Half-Day" ? "border border-amber-200 bg-amber-50 text-amber-700" :
                                 "border border-blue-200 bg-blue-50 text-blue-700"
                             }`}>
-                            {record.status}
+                            {record.status === "Present" ? "Present (Full Day)" : record.status}
                           </span>
                         </TableCell>
+                        {canEditStatus && (
+                          <TableCell className="dark:text-zinc-100">
+                            <div className="flex items-center gap-2">
+                              <select
+                                value={record.status}
+                                disabled={updatingId === record._id}
+                                onChange={(e) => updateStatus(record, e.target.value)}
+                                className="border border-zinc-300 rounded-md px-2 py-1 text-xs bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
+                              >
+                                <option value="Present">Present (Full Day)</option>
+                                <option value="Half-Day">Half-Day</option>
+                                <option value="Leave">Leave</option>
+                                <option value="Absent">Absent</option>
+                              </select>
+                              {updatingId === record._id && <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />}
+                            </div>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8 text-zinc-500">
+                      <TableCell colSpan={canEditStatus ? 7 : 6}className="text-center py-8 text-zinc-500">
                         No attendance records found.
                       </TableCell>
                     </TableRow>

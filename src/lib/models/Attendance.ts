@@ -35,7 +35,10 @@ export interface IAttendance extends Document {
   };
   
   status: "Present" | "Absent" | "Half-Day" | "Leave" | "Holiday";
-  
+
+  /** Casual leave actually deducted for this day by attendance rules (0, 0.5 or 1). */
+  leaveDeducted?: number;
+
   correction?: {
     status: "Pending" | "Approved" | "Rejected";
     reason: string;
@@ -87,8 +90,10 @@ const AttendanceSchema: Schema<IAttendance> = new Schema(
     status: { 
       type: String, 
       enum: ["Present", "Absent", "Half-Day", "Leave", "Holiday"], 
-      default: "Absent" 
+      default: "Absent"
     },
+
+    leaveDeducted: { type: Number },
     
     correction: {
       status: { type: String, enum: ["Pending", "Approved", "Rejected"] },

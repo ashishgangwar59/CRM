@@ -71,12 +71,14 @@ export async function POST(req: Request) {
 
     let referralEmployeeId = undefined;
     let referralEmployeeName = undefined;
+    let referralCode: string | undefined = undefined;
     const creatorUser = await User.findById(payload.userId);
     if (creatorUser) {
       const emp = await Employee.findOne({ email: creatorUser.email });
       if (emp) {
         referralEmployeeId = emp._id;
         referralEmployeeName = `${emp.firstName} ${emp.lastName}`;
+        referralCode = emp.employeeCode;
       }
     }
 
@@ -109,6 +111,7 @@ export async function POST(req: Request) {
       nomineeAge,
       referralEmployeeId,
       referralEmployeeName,
+      ...(referralCode ? { debentureForm: { referralCode } } : {}),
     });
 
     return NextResponse.json({ success: true, data: investor }, { status: 201 });

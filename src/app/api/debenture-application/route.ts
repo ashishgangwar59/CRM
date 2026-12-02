@@ -242,6 +242,7 @@ export async function POST(req: Request) {
     // Resolve referral employee if provided
     let referralEmployeeId = undefined;
     let referralEmployeeName = undefined;
+    let referralCode: string | undefined = undefined;
     if (refEmpCode) {
       const cleanRef = refEmpCode.trim();
       const emp = await Employee.findOne({
@@ -255,6 +256,7 @@ export async function POST(req: Request) {
       if (emp) {
         referralEmployeeId = emp._id;
         referralEmployeeName = `${emp.firstName} ${emp.lastName}`.trim();
+        referralCode = emp.employeeCode;
       }
     }
 
@@ -299,6 +301,7 @@ export async function POST(req: Request) {
           referralEmployeeId,
           referralEmployeeName,
           debentureForm: {
+            ...(referralCode ? { referralCode } : {}),
             applicationNo,
             applicationDate: applicationDateStr,
             fatherSpouseName: fatherSpouseName ? fatherSpouseName.trim() : "",

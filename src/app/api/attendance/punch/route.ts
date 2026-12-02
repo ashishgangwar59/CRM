@@ -172,13 +172,19 @@ export async function POST(req: Request) {
       // If working hours are less than 7 hours, set status to Half-Day and deduct 0.5 Casual leave
       if (workingHours < 7) {
         attendance.status = "Half-Day";
+        // Record what was actually deducted so an admin "Full Day" correction refunds exactly that.
+        let deducted = 0;
         const balanceDoc = await LeaveBalance.findOne({ employeeId: employee._id });
         if (balanceDoc) {
-          balanceDoc.balances.Casual = Math.max(0, (balanceDoc.balances.Casual || 0) - 0.5);
+          const current = balanceDoc.balances.Casual || 0;
+          deducted = Math.min(0.5, Math.max(0, current));
+          balanceDoc.balances.Casual = current - deducted;
           await balanceDoc.save();
         }
+        attendance.leaveDeducted = deducted;
       } else {
         attendance.status = "Present";
+        attendance.leaveDeducted = 0;
       }
 
       await attendance.save();

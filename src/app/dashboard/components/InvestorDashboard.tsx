@@ -44,6 +44,60 @@ export function InvestorDashboard() {
   const [bondAccepted, setBondAccepted] = useState(false);
   const [signatureText, setSignatureText] = useState("");
 
+  // Optional employee referral code (for self-registered investors)
+  const [hasReferral, setHasReferral] = useState(false);
+  const [referralCode, setReferralCode] = useState("");
+  const [referralPreview, setReferralPreview] = useState<string>("");
+  const [referralError, setReferralError] = useState<string>("");
+  const [referralSaving, setReferralSaving] = useState(false);
+
+  const checkReferral = async () => {
+    setReferralError("");
+    setReferralPreview("");
+    if (!referralCode.trim()) return;
+    try {
+      const res = await fetch(`/api/investors/referral?code=${encodeURIComponent(referralCode.trim())}`);
+      const json = await res.json();
+      if (json.success) setReferralPreview(`${json.data.name} (${json.data.employeeCode})`);
+      else setReferralError(json.error || "Invalid referral code.");
+    } catch {
+      setReferralError("Could not check the referral code.");
+    }
+  };
+
+  const saveReferral = async () => {
+    if (!referralCode.trim()) {
+      setReferralError("Please enter the employee referral code.");
+      return;
+    }
+    setReferralSaving(true);
+    setReferralError("");
+    try {
+      const res = await fetch("/api/investors/referral", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: referralCode.trim(), investorId: investor?._id }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || "Could not add referral code.");
+      const patch = {
+        referralEmployeeId: json.data.referralEmployeeId,
+        referralEmployeeName: json.data.referralEmployeeName,
+        debentureForm: { ...(investor?.debentureForm || {}), referralCode: json.data.referralCode },
+      };
+      setInvestor((prev: any) => ({ ...prev, ...patch }));
+      setAllInvestments((prev) => prev.map((inv: any) => (inv._id === investor?._id ? { ...inv, ...patch } : inv)));
+      setHasReferral(false);
+      setReferralCode("");
+      setReferralPreview("");
+      setMsg({ type: "success", text: json.message || "Referral code added." });
+    } catch (e: any) {
+      setReferralError(e.message || "Could not add referral code.");
+    } finally {
+      setReferralSaving(false);
+    }
+  };
+
   const [bondTemplate, setBondTemplate] = useState<string>("");
 
   // Government KYC (Aadhaar OTP + PAN + document match)
@@ -500,8 +554,62 @@ export function InvestorDashboard() {
         </CardContent>
       </Card>
 
+      {/* Optional: Employee referral code (only when none is linked yet) */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg font-bold flex items-center gap-2">
+            <Award className="w-5 h-5 text-indigo-500" /> Referral Code (Optional)
+          </CardTitle>
+          <CardDescription>If an employee referred you, add their employee code. Leave it off if you registered on your own.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {investor.referralEmployeeId ? (
+            <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+              <CheckCircle2 className="h-4 w-4" />
+              Referred by <b>{investor.referralEmployeeName || "Employee"}</b>
+              {investor.debentureForm?.referralCode && <span className="font-mono">({investor.debentureForm.referralCode})</span>}
+            </div>
+          ) : (
+            <div className="max-w-md space-y-3">
+              <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hasReferral}
+                  onClick={() => { setHasReferral(!hasReferral); setReferralError(""); setReferralPreview(""); }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${hasReferral ? "bg-indigo-600" : "bg-zinc-300"}`}
+                >
+                  <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${hasReferral ? "translate-x-5" : "translate-x-0.5"}`} />
+                </button>
+                I have a referral code
+              </label>
+
+              {hasReferral && (
+                <div className="space-y-2">
+                  <Label htmlFor="referralCode">Employee Referral Code</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="referralCode"
+                      placeholder="e.g. EMP-0001"
+                      value={referralCode}
+                      onChange={(e) => { setReferralCode(e.target.value); setReferralPreview(""); setReferralError(""); }}
+                      onBlur={checkReferral}
+                    />
+                    <Button type="button" onClick={saveReferral} disabled={referralSaving || !referralCode.trim()}>
+                      {referralSaving ? "Saving..." : "Add"}
+                    </Button>
+                  </div>
+                  {referralPreview && <p className="text-xs font-semibold text-emerald-700">Employee: {referralPreview}</p>}
+                  {referralError && <p className="text-xs font-semibold text-rose-600">{referralError}</p>}
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Government KYC verification – shown until the investor is verified */}
-      {kycApprovedOnRecord ? (
+      {kyc.enabled && kycApprovedOnRecord ? (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
           <ShieldCheck className="h-5 w-5" />
           {recordKycStatus === "Manual Override" ? "KYC approved by Admin." : "Aadhaar & PAN verified with government records."}

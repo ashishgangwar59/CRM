@@ -1,6 +1,6 @@
 "use client";
 
-import { KycStatusBadge, KycDetailsCard } from "@/components/kyc/KycAdmin";
+import { KycStatusBadge, KycDetailsCard, useKycEnabled } from "@/components/kyc/KycAdmin";
 import { useEffect, useState } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,7 @@ function calculateInvestorMaturityAmount(inv: any) {
 
 export default function AdminInvestorsPage() {
   const [investors, setInvestors] = useState<any[]>([]);
+  const kycEnabled = useKycEnabled();
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -726,6 +727,9 @@ export default function AdminInvestorsPage() {
                         <span className="text-xs font-bold text-[#134086] bg-blue-50 px-2 py-1 rounded border border-blue-200">
                           {inv.referralEmployeeName || "Direct / Self"}
                         </span>
+                        {inv.debentureForm?.referralCode && (
+                          <p className="mt-1 text-[11px] font-mono font-semibold text-zinc-500">Ref: {inv.debentureForm.referralCode}</p>
+                        )}
                       </TableCell>
                       <TableCell className="text-sm font-semibold text-zinc-700 dark:text-zinc-300 min-w-[130px] whitespace-nowrap">
                         {formattedInvestmentDate}
@@ -762,7 +766,7 @@ export default function AdminInvestorsPage() {
                             }`}>
                             {inv.status}
                           </span>
-                          <div><KycStatusBadge kyc={inv.kycVerification} /></div>
+                          {kycEnabled && <div><KycStatusBadge kyc={inv.kycVerification} /></div>}
                           {(() => {
                             const ps = inv.payment?.status || "Unpaid";
                             const pending = inv.payment?.pendingVerificationAmount > 0;
@@ -974,6 +978,9 @@ export default function AdminInvestorsPage() {
                   <p className="text-sm font-extrabold text-[#134086]">
                     {selectedInvestor.referralEmployeeName || "Self Signup / Direct"}
                   </p>
+                  {selectedInvestor.debentureForm?.referralCode && (
+                    <p className="text-xs font-mono font-semibold text-zinc-500">Referral Code: {selectedInvestor.debentureForm.referralCode}</p>
+                  )}
                 </div>
                 <div>
                   <p className="text-xs text-zinc-500 font-semibold uppercase">Status</p>
@@ -1143,16 +1150,18 @@ export default function AdminInvestorsPage() {
                 </div>
               )}
 
-              {/* Government KYC verification details + manual override */}
-              <KycDetailsCard
-                investorId={selectedInvestor._id}
-                kyc={selectedInvestor.kycVerification}
-                canOverride={["ADMIN", "KEY_ADMIN", "KEYADMIN"].includes(String(role || "").toUpperCase())}
-                onUpdated={(updated) => {
-                  setSelectedInvestor((prev: any) => ({ ...prev, kycVerification: updated.kycVerification }));
-                  fetchInvestors();
-                }}
-              />
+              {/* Government KYC verification details + manual override (only when KYC is enabled in Settings) */}
+              {kycEnabled && (
+                <KycDetailsCard
+                  investorId={selectedInvestor._id}
+                  kyc={selectedInvestor.kycVerification}
+                  canOverride={["ADMIN", "KEY_ADMIN", "KEYADMIN"].includes(String(role || "").toUpperCase())}
+                  onUpdated={(updated) => {
+                    setSelectedInvestor((prev: any) => ({ ...prev, kycVerification: updated.kycVerification }));
+                    fetchInvestors();
+                  }}
+                />
+              )}
 
               {/* Uploaded Documents Check List with One-by-One Verification */}
               <div className="space-y-3">

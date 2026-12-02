@@ -69,6 +69,7 @@ export interface IInvestor extends Document {
   };
   // Debenture Application Form Details
   debentureForm?: {
+    referralCode?: string; // employee code of the referring employee
     applicationNo?: string;
     applicationDate?: string;
     fatherSpouseName?: string;
@@ -198,6 +199,7 @@ const InvestorSchema: Schema<IInvestor> = new Schema(
     },
 
     debentureForm: {
+      referralCode: { type: String },
       applicationNo: { type: String },
       applicationDate: { type: String },
       fatherSpouseName: { type: String },

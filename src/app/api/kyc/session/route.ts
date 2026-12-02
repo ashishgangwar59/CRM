@@ -4,6 +4,18 @@ import { evaluateSession, findSession, getKycConfig, kycErrorResponse, publicVie
 
 export const dynamic = "force-dynamic";
 
+/** Lightweight check: is KYC switched on in Settings? (no session is created) */
+export async function GET() {
+  try {
+    await connectToDatabase();
+    const config = await getKycConfig();
+    return NextResponse.json({ success: true, enabled: Boolean(config.enabled) });
+  } catch (e) {
+    const { body, status } = kycErrorResponse(e);
+    return NextResponse.json(body, { status });
+  }
+}
+
 /**
  * Start / resume a KYC verification session.
  * Body: { token?: string, reset?: boolean, consent?: boolean }

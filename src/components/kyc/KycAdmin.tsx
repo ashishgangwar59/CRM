@@ -1,7 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ShieldCheck, ShieldAlert, ShieldQuestion, Loader2 } from "lucide-react";
+
+/** Whether Government KYC is enabled in Settings → Integrations (null while loading). */
+export function useKycEnabled() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/kyc/session", { cache: "no-store" })
+      .then(r => r.json())
+      .then(j => { if (!cancelled) setEnabled(Boolean(j?.enabled)); })
+      .catch(() => { if (!cancelled) setEnabled(false); });
+    return () => { cancelled = true; };
+  }, []);
+  return enabled;
+}
 
 type KycVerification = {
   status?: "Not Started" | "Verified" | "Needs Review" | "Manual Override";
