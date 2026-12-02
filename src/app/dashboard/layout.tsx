@@ -186,17 +186,22 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           {isCollapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
         </button>
 
-        <div className="flex h-16 items-center px-4 border-b border-zinc-200 dark:border-zinc-800 overflow-hidden">
-          <Link href="/dashboard" className="flex items-center space-x-2 font-bold text-xl tracking-tight text-zinc-900 dark:text-zinc-50 shrink-0">
+        <div className={cn("flex h-20 items-center border-b border-zinc-200 dark:border-zinc-800 overflow-hidden", isCollapsed ? "justify-center px-1" : "px-4")}>
+          <Link href="/dashboard" className="flex items-center gap-3 min-w-0 text-zinc-900 dark:text-zinc-50">
             <Image
               src="/logo.png"
-              alt="CRM  Logo"
-              width={32}
-              height={32}
-              loading="lazy"
+              alt="Niventra Capital Advisory logo"
+              width={isCollapsed ? 40 : 52}
+              height={isCollapsed ? 40 : 52}
+              priority
               className="rounded-md object-contain shrink-0"
             />
-            {!isCollapsed && <span className="transition-opacity duration-300">CRM</span>}
+            {!isCollapsed && (
+              <span className="flex min-w-0 flex-col leading-tight transition-opacity duration-300">
+                <span className="truncate text-lg font-extrabold tracking-tight">Niventra</span>
+                <span className="truncate text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Capital Advisory</span>
+              </span>
+            )}
           </Link>
         </div>
 
@@ -308,7 +313,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col h-screen overflow-hidden print:h-auto print:overflow-visible print:block">
         {/* Top Header */}
-        <header className="h-16 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-between px-8 shrink-0 print:hidden">
+        <header className="h-20 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-between px-8 shrink-0 print:hidden">
           <div>
             <span className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
               Welcome back, <span className="text-zinc-900 dark:text-zinc-50 font-semibold">{empCode || role || "User"}</span>
