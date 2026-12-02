@@ -73,6 +73,36 @@ export default function LeadDetailsPage() {
     }
   };
 
+  // Date of Inquiry & Purpose (editable)
+  const [inquiryDate, setInquiryDate] = useState("");
+  const [purpose, setPurpose] = useState("");
+  const [savingInquiry, setSavingInquiry] = useState(false);
+
+  useEffect(() => {
+    if (!lead) return;
+    const d = lead.inquiryDate || lead.createdAt;
+    setInquiryDate(d ? new Date(d).toISOString().split("T")[0] : "");
+    setPurpose(lead.purpose || "");
+  }, [lead]);
+
+  const handleSaveInquiry = async () => {
+    setSavingInquiry(true);
+    try {
+      const res = await fetch(`/api/leads/${params?.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ inquiryDate: inquiryDate || null, purpose: purpose.trim() })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to save");
+      fetchLeadData();
+    } catch (e: any) {
+      alert(e.message || "Failed to save inquiry details");
+    } finally {
+      setSavingInquiry(false);
+    }
+  };
+
   const handleUpdateStage = async (newStage: string) => {
     try {
       const res = await fetch(`/api/leads/${params.id}`, {
@@ -216,6 +246,20 @@ export default function LeadDetailsPage() {
                 <div className="flex items-center text-sm"><Phone className="h-4 w-4 mr-3 text-zinc-400" /> <a href={`tel:${lead.phone}`} className="text-indigo-600 hover:underline">{lead.phone}</a></div>
               )}
               <div className="flex items-center text-sm"><Target className="h-4 w-4 mr-3 text-zinc-400" /> Source: <span className="ml-1 font-medium">{lead.source}</span></div>
+
+              <div className="space-y-3 border-t border-zinc-100 pt-4">
+                <div className="space-y-1">
+                  <Label className="text-xs font-semibold uppercase text-zinc-500">Date of Inquiry</Label>
+                  <Input type="date" value={inquiryDate} onChange={e => setInquiryDate(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-semibold uppercase text-zinc-500">Purpose</Label>
+                  <Input placeholder="e.g. Bond investment, Loan, Consultation" value={purpose} onChange={e => setPurpose(e.target.value)} />
+                </div>
+                <Button size="sm" onClick={handleSaveInquiry} disabled={savingInquiry}>
+                  {savingInquiry ? "Saving..." : "Save"}
+                </Button>
+              </div>
             </CardContent>
           </Card>
 

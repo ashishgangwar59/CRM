@@ -27,6 +27,9 @@ export interface ILead extends Document {
   state?: string;
   pinCode?: string;
   remark?: string;
+
+  inquiryDate?: Date; // Date of inquiry (defaults to the day the lead was created)
+  purpose?: string;   // Purpose of the inquiry
   
   createdAt: Date;
   updatedAt: Date;
@@ -64,6 +67,9 @@ const LeadSchema: Schema<ILead> = new Schema(
     state: { type: String },
     pinCode: { type: String },
     remark: { type: String },
+
+    inquiryDate: { type: Date },
+    purpose: { type: String },
   },
   { timestamps: true }
 );

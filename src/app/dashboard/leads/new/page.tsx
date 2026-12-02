@@ -17,6 +17,8 @@ export default function NewLeadPage() {
     email: "",
     phone: "",
     company: "",
+    inquiryDate: new Date().toISOString().split("T")[0],
+    purpose: "",
     source: "Website",
     priority: "Medium"
   });
@@ -79,6 +81,14 @@ export default function NewLeadPage() {
               <div className="space-y-2">
                 <Label>Company</Label>
                 <Input value={formData.company} onChange={e => setFormData({...formData, company: e.target.value})} />
+              </div>
+              <div className="space-y-2">
+                <Label>Date of Inquiry</Label>
+                <Input type="date" value={formData.inquiryDate} onChange={e => setFormData({...formData, inquiryDate: e.target.value})} />
+              </div>
+              <div className="space-y-2">
+                <Label>Purpose</Label>
+                <Input placeholder="e.g. Bond investment, Loan, Consultation" value={formData.purpose} onChange={e => setFormData({...formData, purpose: e.target.value})} />
               </div>
               <div className="space-y-2">
                 <Label>Lead Source <span className="text-rose-500">*</span></Label>

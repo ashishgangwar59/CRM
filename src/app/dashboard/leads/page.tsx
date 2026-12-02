@@ -541,7 +541,9 @@ export default function LeadsDashboardPage() {
                       </TableHead>
                     )}
                     <TableHead>Lock</TableHead>
-                    <TableHead>Lead Name</TableHead>
+                    <TableHead>Lead Name &amp; No.</TableHead>
+                    <TableHead>Date of Inquiry</TableHead>
+                    <TableHead>Purpose</TableHead>
                     <TableHead>Company</TableHead>
                     <TableHead>Stage / Status</TableHead>
                     <TableHead>Priority</TableHead>
@@ -552,9 +554,9 @@ export default function LeadsDashboardPage() {
                 </TableHeader>
                 <TableBody>
                   {loading ? (
-                    <TableRow><TableCell colSpan={isUserAdmin ? 9 : 8} className="text-center py-8">Loading...</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={isUserAdmin ? 11 : 10} className="text-center py-8">Loading...</TableCell></TableRow>
                   ) : leads.length === 0 ? (
-                    <TableRow><TableCell colSpan={isUserAdmin ? 9 : 8} className="text-center py-8 text-zinc-500">No leads found matching your criteria.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={isUserAdmin ? 11 : 10} className="text-center py-8 text-zinc-500">No leads found matching your criteria.</TableCell></TableRow>
                   ) : (
                     leads.map((lead) => {
                       const isSelected = selectedLeadIds.includes(lead._id);
@@ -608,6 +610,14 @@ export default function LeadsDashboardPage() {
                                 </a>
                               )}
                             </div>
+                          </TableCell>
+                          <TableCell className="text-sm font-medium text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                            {(lead.inquiryDate || lead.createdAt)
+                              ? new Date(lead.inquiryDate || lead.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+                              : "-"}
+                          </TableCell>
+                          <TableCell className="text-sm text-zinc-700 dark:text-zinc-300 max-w-[200px] truncate" title={lead.purpose || ""}>
+                            {lead.purpose || "-"}
                           </TableCell>
                           <TableCell className="font-medium text-zinc-700 dark:text-zinc-300">{lead.company || "-"}</TableCell>
                           <TableCell>
