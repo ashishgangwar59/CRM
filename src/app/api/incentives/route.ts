@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
           ownerConfig = await IncentiveConfiguration.findOne({ targetType: "TeamOwner", targetId: ownerEmpId, isActive: true });
         }
         if (!ownerConfig) {
-           ownerConfig = await IncentiveConfiguration.findOne({ targetType: "TeamOwner", targetId: { $exists: false }, isActive: true });
+           ownerConfig = await IncentiveConfiguration.findOne({ targetType: "TeamOwner", targetId: null, isActive: true });
         }
         const maxBudget = ownerConfig?.value || 0;
         
@@ -130,13 +130,15 @@ export async function POST(req: NextRequest) {
     const query: any = { targetType: body.targetType, isActive: true };
     if (body.targetType === "Employee" || body.targetType === "TeamOwner") {
        if (body.targetId) query.targetId = body.targetId;
-       else query.targetId = { $exists: false }; // Global team owner rule
+       else query.targetId = null; // Global team owner rule (matches missing or null)
     } else if (body.targetType === "Designation") {
        query.designationName = body.designationName;
     }
 
     // Inactivate any overlapping active rule
     await IncentiveConfiguration.updateMany(query, { $set: { isActive: false } });
+
+    if (!body.targetId) delete body.targetId; // empty selection = rule for ALL team owners
 
     const newIncentive = await IncentiveConfiguration.create({
       ...body,

@@ -4,10 +4,10 @@ import { IncentiveConfiguration } from "@/lib/models/IncentiveConfiguration";
 import { TaxConfiguration } from "@/lib/models/TaxConfiguration";
 import { PfConfiguration } from "@/lib/models/PfConfiguration";
 import { DeductionConfiguration } from "@/lib/models/DeductionConfiguration";
-import { Team } from "@/lib/models/Team";
 import { PayrollAuditLog } from "@/lib/models/PayrollAuditLog";
 import mongoose from "mongoose";
 import { getDaysInMonth } from "@/lib/dateUtils";
+import { getOwnedTeamMemberEmployeeIds, getReferredBusinessForMonth } from "@/lib/incentiveBusiness";
 
 export async function calculatePayrollForEmployee(
   employeeId: string, 
@@ -52,19 +52,23 @@ export async function calculatePayrollForEmployee(
   let personalIncentive = 0;
   
   // A. Employee Specific Override
-  let pIncentiveConfig = await IncentiveConfiguration.findOne({ targetType: "Employee", targetId: employeeId, isActive: true });
+  let pIncentiveConfig = await IncentiveConfiguration.findOne({ targetType: "Employee", targetId: employeeId, isActive: true }).sort({ createdAt: -1 });
   
   // B. Designation Specific
   if (!pIncentiveConfig && employee.designation) {
-    pIncentiveConfig = await IncentiveConfiguration.findOne({ targetType: "Designation", designationName: employee.designation, isActive: true });
+    pIncentiveConfig = await IncentiveConfiguration.findOne({ targetType: "Designation", designationName: employee.designation, isActive: true }).sort({ createdAt: -1 });
   }
   
   // C. System Default
   if (!pIncentiveConfig) {
-    pIncentiveConfig = await IncentiveConfiguration.findOne({ targetType: "Default", isActive: true });
+    pIncentiveConfig = await IncentiveConfiguration.findOne({ targetType: "Default", isActive: true }).sort({ createdAt: -1 });
   }
 
   if (pIncentiveConfig) {
+    if (pIncentiveConfig.incentiveType === "Percentage" && !(eligibleRevenue > 0)) {
+      // No revenue entered manually: use the business referred by this employee this month.
+      eligibleRevenue = await getReferredBusinessForMonth([employee._id.toString()], monthYear);
+    }
     if (pIncentiveConfig.incentiveType === "Fixed") {
       personalIncentive = pIncentiveConfig.value;
     } else if (pIncentiveConfig.incentiveType === "Percentage") {
@@ -79,29 +83,25 @@ export async function calculatePayrollForEmployee(
 
   // 5. Calculate Team Business Incentive (If they are a Team Owner)
   let teamBusinessIncentive = 0;
-  const team = await Team.findOne({ owner: employeeId });
-  
-  if (team) {
-    // Get team owner specific override or default
-    let toIncentiveConfig = await IncentiveConfiguration.findOne({ targetType: "TeamOwner", targetId: employeeId, isActive: true });
-    
-    // Fallback to general TeamOwner config
+  const { isOwner, memberEmployeeIds } = await getOwnedTeamMemberEmployeeIds(employee);
+
+  if (isOwner) {
+    // Team owner specific override, else the general rule for ALL team owners.
+    // A general rule may be stored without targetId or with targetId: null.
+    let toIncentiveConfig = await IncentiveConfiguration.findOne({ targetType: "TeamOwner", targetId: employee._id, isActive: true }).sort({ createdAt: -1 });
     if (!toIncentiveConfig) {
-      toIncentiveConfig = await IncentiveConfiguration.findOne({ targetType: "TeamOwner", targetId: { $exists: false }, isActive: true });
+      toIncentiveConfig = await IncentiveConfiguration.findOne({ targetType: "TeamOwner", targetId: null, isActive: true }).sort({ createdAt: -1 });
     }
 
     if (toIncentiveConfig) {
       if (toIncentiveConfig.incentiveType === "Percentage") {
-         // Team Owner gets the Budget Remainder for each member's sale.
-         // E.g., if Budget is 4%, and Member is 1%, Owner gets (4% - 1%) = 3% of that Member's sales.
-         // NOTE: Since individual member revenue is not fully tracked yet (teamGeneratedRevenue is aggregate),
-         // this represents the overall mathematical budget structure.
-         // A full implementation will iterate: sum((OwnerBudget - MemberIncentive) * MemberRevenue)
-         
-         // For now, applying the baseline overall Budget % calculation logic:
-         teamBusinessIncentive = (teamGeneratedRevenue * toIncentiveConfig.value) / 100;
+        // Team business = revenue entered by admin, else paid investments referred by team members this month.
+        if (!(teamGeneratedRevenue > 0)) {
+          teamGeneratedRevenue = await getReferredBusinessForMonth(memberEmployeeIds, monthYear);
+        }
+        teamBusinessIncentive = (teamGeneratedRevenue * toIncentiveConfig.value) / 100;
       } else {
-         teamBusinessIncentive = toIncentiveConfig.value;
+        teamBusinessIncentive = toIncentiveConfig.value;
       }
     }
   }

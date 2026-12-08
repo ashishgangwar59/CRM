@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
-import { Search, Plus, CheckCircle, XCircle, Clock, ExternalLink, ShieldCheck, Eye, Edit3, UserCheck, TrendingUp, AlertCircle, Trash2, Award, FileText, Download, Loader2, ListFilter, Calendar } from "lucide-react";
+import { Search, Plus, CheckCircle, XCircle, Clock, ExternalLink, ShieldCheck, Eye, Edit3, UserCheck, TrendingUp, AlertCircle, Trash2, Award, FileText, Download, Loader2, ListFilter, Calendar, IndianRupee } from "lucide-react";
 import PaymentBondModal from "./PaymentBondModal";
 import DebentureFormModal from "./DebentureFormModal";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -115,6 +115,11 @@ export default function AdminInvestorsPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [quickAddModal, setQuickAddModal] = useState<any>(null);
   const [quickAmount, setQuickAmount] = useState<number>(0);
+  // Record cash received directly from an investor (Admin / Key Admin)
+  const [cashModal, setCashModal] = useState<any>(null);
+  const [cashBalance, setCashBalance] = useState<{ amountDue: number; amountPaid: number; pendingVerificationAmount: number; balance: number } | null>(null);
+  const [cashForm, setCashForm] = useState({ amount: "", paymentDate: "", notes: "" });
+  const [cashError, setCashError] = useState("");
   const [showEditModal, setShowEditModal] = useState(false);
   const [rejectReasonInput, setRejectReasonInput] = useState("");
   const [showRejectBox, setShowRejectBox] = useState(false);
@@ -124,6 +129,56 @@ export default function AdminInvestorsPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [showDateFilterModal, setShowDateFilterModal] = useState(false);
   const [toastMsg, setToastMsg] = useState<{ message: string, type: "success" | "error" } | null>(null);
+
+  const todayIST = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().split("T")[0];
+
+  const openCashModal = async (inv: any) => {
+    setCashModal(inv);
+    setCashBalance(null);
+    setCashError("");
+    setCashForm({ amount: "", paymentDate: todayIST(), notes: "" });
+    try {
+      const res = await fetch(`/api/payments/cash?investorId=${inv._id}`);
+      const json = await res.json();
+      if (json.success) {
+        setCashBalance(json.data);
+        setCashForm(f => ({ ...f, amount: json.data.balance > 0 ? String(json.data.balance) : "" }));
+      } else {
+        setCashError(json.error || "Could not load the balance.");
+      }
+    } catch {
+      setCashError("Could not load the balance.");
+    }
+  };
+
+  const submitCashPayment = async () => {
+    if (!cashModal) return;
+    setCashError("");
+    const amount = Number(cashForm.amount);
+    if (!amount || amount <= 0) return setCashError("Enter a valid amount.");
+    if (!cashForm.paymentDate) return setCashError("Select the date the cash was received.");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/payments/cash", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ investorId: cashModal._id, amount, paymentDate: cashForm.paymentDate, notes: cashForm.notes }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setCashModal(null);
+        setToastMsg({ message: json.message || "Cash payment recorded.", type: "success" });
+        setTimeout(() => setToastMsg(null), 4000);
+        fetchInvestors();
+      } else {
+        setCashError(json.error || "Failed to record the cash payment.");
+      }
+    } catch {
+      setCashError("Failed to record the cash payment.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const fetchFullInvestorData = async (invId: string) => {
     setActionLoading(true);
@@ -869,6 +924,19 @@ export default function AdminInvestorsPage() {
                               Edit Profile
                             </div>
                           </div>
+                          {(role === "ADMIN" || role === "KEY_ADMIN") && inv.payment?.status !== "Paid" && (
+                            <div className="relative group flex items-center justify-center">
+                              <button
+                                onClick={() => openCashModal(inv)}
+                                className="cursor-pointer p-1.5 text-zinc-400 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 rounded transition-colors"
+                              >
+                                <IndianRupee className="w-4 h-4" />
+                              </button>
+                              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-zinc-800 text-white text-[10px] rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-10 font-medium tracking-wide shadow-xl border border-zinc-700">
+                                Record Cash Payment
+                              </div>
+                            </div>
+                          )}
                           {(role === "ADMIN" || role === "KEY_ADMIN") && (
                             <div className="relative group flex items-center justify-center">
                               <button
@@ -1394,6 +1462,89 @@ export default function AdminInvestorsPage() {
         />
       )}
 
+      {/* --- Record Cash Payment Modal (Admin / Key Admin) --- */}
+      {cashModal && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className="bg-white dark:bg-zinc-900 rounded-xl p-6 max-w-md w-full shadow-2xl border border-zinc-200 dark:border-zinc-800 space-y-4">
+            <div className="flex items-start justify-between">
+              <h2 className="text-xl font-bold text-[#134086] dark:text-indigo-400 flex items-center gap-2">
+                <IndianRupee className="w-5 h-5" /> Record Cash Payment
+              </h2>
+              <Button variant="ghost" onClick={() => setCashModal(null)}>✕</Button>
+            </div>
+            <p className="text-sm text-zinc-500">
+              Cash received directly from <strong>{cashModal.fullName}</strong> ({cashModal.investorCode}).
+              It is saved as <strong>Paid</strong> with a receipt and counts as business for{" "}
+              <strong>{cashModal.referralEmployeeName || "no employee (Direct / Self)"}</strong> in the month of the cash date.
+            </p>
+
+            {cashBalance ? (
+              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-2">
+                  <div className="text-zinc-500">Investment</div>
+                  <div className="font-bold">₹{Number(cashBalance.amountDue).toLocaleString("en-IN")}</div>
+                </div>
+                <div className="rounded-lg bg-emerald-50 dark:bg-emerald-500/10 p-2">
+                  <div className="text-zinc-500">Paid</div>
+                  <div className="font-bold text-emerald-700">₹{Number(cashBalance.amountPaid).toLocaleString("en-IN")}</div>
+                </div>
+                <div className="rounded-lg bg-amber-50 dark:bg-amber-500/10 p-2">
+                  <div className="text-zinc-500">Balance</div>
+                  <div className="font-bold text-amber-700">₹{Number(cashBalance.balance).toLocaleString("en-IN")}</div>
+                </div>
+              </div>
+            ) : !cashError ? (
+              <p className="text-sm text-zinc-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading balance...</p>
+            ) : null}
+            {cashBalance && cashBalance.pendingVerificationAmount > 0 && (
+              <p className="text-xs text-amber-700">₹{Number(cashBalance.pendingVerificationAmount).toLocaleString("en-IN")} is waiting for UTR verification and is not included in the balance.</p>
+            )}
+
+            <div className="space-y-2">
+              <Label>Cash Amount (₹) *</Label>
+              <Input
+                type="number"
+                min={1}
+                max={cashBalance?.balance || undefined}
+                value={cashForm.amount}
+                onChange={(e) => setCashForm({ ...cashForm, amount: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Cash Received On *</Label>
+              <Input
+                type="date"
+                max={todayIST()}
+                value={cashForm.paymentDate}
+                onChange={(e) => setCashForm({ ...cashForm, paymentDate: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Notes (optional)</Label>
+              <Input
+                placeholder="e.g. Received by branch cashier, cash receipt no."
+                maxLength={300}
+                value={cashForm.notes}
+                onChange={(e) => setCashForm({ ...cashForm, notes: e.target.value })}
+              />
+            </div>
+
+            {cashError && <p className="text-sm text-rose-600">{cashError}</p>}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setCashModal(null)}>Cancel</Button>
+              <Button
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                onClick={submitCashPayment}
+                disabled={submitting || !cashBalance || cashBalance.balance <= 0}
+              >
+                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Record as Paid"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* --- Quick Investment Modal (Admin acting on behalf) --- */}
       {quickAddModal && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
@@ -1435,6 +1586,8 @@ export default function AdminInvestorsPage() {
                       bondMaturityDate: "",
                       monthlyGrowthPercentage: quickAddModal.monthlyGrowthPercentage || 1.333,
                       panNumber: quickAddModal.kycDocs?.panNumber || "PANPENDING",
+                      // Keep the same referring employee so the new investment counts as their business.
+                      refEmpCode: quickAddModal.debentureForm?.referralCode || "",
                     };
                     const res = await fetch("/api/debenture-application", {
                       method: "POST",
