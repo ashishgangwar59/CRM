@@ -38,7 +38,7 @@ services:
     restart: unless-stopped
 
   mongo:
-    image: mongo:8
+    image: mongo:7.0
     container_name: website-mongo
     restart: unless-stopped
     environment:
