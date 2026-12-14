@@ -3,5 +3,21 @@ node_modules
 .git
 .gitignore
 Dockerfile.production
+docker-compose.yml
 .dockerignore
 README.md
+Makefile
+
+# Runtime data: mounted as volumes in docker-compose, must not be baked into the image
+public/uploads
+backups
+
+# Local-only files
+.env.development
+.env.local
+scratch
+test-mongoose.js
+tsconfig.tsbuildinfo
+.agents
+.DS_Store
+**/.DS_Store
