@@ -1,22 +1,3 @@
-# version: "3"
-
-# services:
-#   website-dev:
-#     image: website-image
-#     stdin_open: true
-#     env_file:
-#       - ".env.production"
-#     ports:
-#       - "11000:3000"
-#     networks:
-#       - website-dev
-#     restart: "unless-stopped"
-
-
-# networks:
-#   website-dev:
-#     driver: bridge
-
 version: "3"
 
 services:
@@ -43,7 +24,7 @@ services:
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: crm
-      MONGO_INITDB_ROOT_PASSWORD: "crm%40123"
+      MONGO_INITDB_ROOT_PASSWORD: "crm@123"
       MONGO_INITDB_DATABASE: crm
     volumes:
       - mongo_data:/data/db
