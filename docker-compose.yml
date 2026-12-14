@@ -19,7 +19,7 @@ services:
     restart: unless-stopped
 
   mongo:
-    image: mongo:8.0
+    image: mongo:9.0
     container_name: website-mongo
     restart: unless-stopped
     environment:
